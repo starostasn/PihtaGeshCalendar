@@ -381,7 +381,10 @@ def booking_list(request):
 def prices_view(request):
     house = House.get()
     house_form = HouseForm(instance=house, prefix="house")
-    period_form = PeriodPriceForm(prefix="period")
+    period_form = PeriodPriceForm(prefix="period", initial={
+        "date_from": request.GET.get("start", ""), "date_to": request.GET.get("end", ""),
+        "price": request.GET.get("price", ""),
+    })
     if request.method == "POST":
         if not is_admin(request.user):
             return forbidden(request, "Цены меняет администратор.")
@@ -408,6 +411,7 @@ def prices_view(request):
         {
             "house_form": house_form,
             "period_form": period_form,
+            "comparison_guests": min(6, house.max_guests),
             "rules": rules,
             "preview": preview,
             "today": today,

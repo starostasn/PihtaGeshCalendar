@@ -1,0 +1,30 @@
+{% extends "booking/base.html" %}
+{% load booking_extras %}
+{% block title %}Сравнение с Авито{% endblock %}
+{% block content %}
+<div class="cal-head"><h1>Сравнение с Авито</h1><a href="{% url 'prices' %}">← Цены</a></div>
+<section class="card"><form class="form" method="get"><div class="grid2">{{ stay.as_p }}</div>
+<button class="btn primary">Показать сравнение</button></form></section>
+{% if missing_area %}<p class="msg warning">Укажите площадь в карточке дома.</p>{% endif %}
+{% if ready %}
+<section class="kpis"><div class="kpi hero"><span class="kpi-label">Средняя цена аналогов за ночь</span>
+<span class="kpi-value">{% if mean %}{{ mean|rub }} ₽{% else %}—{% endif %}</span>
+<span class="kpi-sub">{% if mean %}Диапазон {{ minimum|rub }}–{{ maximum|rub }} ₽{% else %}Для среднего нужны хотя бы 3 аналога{% endif %}</span></div>
+<div class="kpi"><span class="kpi-label">{{ house.name }} · за ночь</span><strong class="kpi-value">{{ own|rub }} ₽</strong>
+<span class="kpi-sub">{{ own_total|rub }} ₽ за {{ nights }} ноч.</span></div></section>
+{% if min_stay %}<p class="msg warning">У дома на дату заезда минимальный срок {{ min_stay }} ноч. Выбранный период короче.</p>{% endif %}
+<section class="card"><h2>Проверенные предложения · {{ sample|length }} из 5</h2>
+<p>Шерегеш · {{ low }}–{{ high }} м² · {{ guests }} гост. · заезд {{ start|date:"d.m.Y" }}, выезд {{ checkout|date:"d.m.Y" }}.</p>
+{% if sample %}<div class="scroll-x"><table class="list small"><tr><th>Объявление</th><th>Площадь</th><th>За период</th><th>За ночь</th><th>Проверено</th><th></th></tr>
+{% for r in sample %}<tr><td><a href="{{ r.url }}" target="_blank" rel="noopener">Авито № {{ r.item_id }}</a></td><td>{{ r.area }} м²</td><td>{{ r.total|rub }} ₽</td><td>{{ r.nightly|rub }} ₽</td><td>{{ r.checked_at|date:"d.m H:i" }}</td><td>{% include "booking/_remove_market_offer.html" %}</td></tr>{% endfor %}
+</table></div>{% endif %}
+{% if mean %}<a class="btn primary" href="{% url 'prices' %}?{{ apply_query }}">Подставить {{ mean|rub }} ₽ за ночь</a>{% endif %}
+</section>
+<section class="card"><h2>Добавить проверенную цену</h2>
+<p>Откройте <a href="https://www.avito.ru/sheregesh/doma_dachi_kottedzhi/sdam/posutochno" target="_blank" rel="noopener">дома в Шерегеше на Авито</a> и задайте те же даты и число гостей. Выберите доступный дом целиком. Введите полную цену с обязательными сборами, без возвратного залога.</p>
+<form class="form" method="post">{% csrf_token %}{{ offer.as_p }}<button class="btn primary">Сохранить цену и пересчитать</button></form>
+<p class="muted small">Расчёт использует до пяти ближайших по площади домов с ценой, проверенной за последние 48 часов. Повторный ввод того же объявления обновляет его цену.</p>
+{% if others %}<details><summary>Предложения вне расчёта</summary>{% for r in others %}<p><a href="{{ r.url }}" target="_blank" rel="noopener">№ {{ r.item_id }}</a> · {{ r.total|rub }} ₽ · {{ r.checked_at|date:"d.m.Y H:i" }}</p>{% include "booking/_remove_market_offer.html" %}{% endfor %}</details>{% endif %}
+{% if previous %}<details><summary>Аналоги из других сравнений</summary>{% for r in previous %}<p><a href="{{ r.url }}" target="_blank" rel="noopener">Авито № {{ r.item_id }}</a></p>{% endfor %}</details>{% endif %}
+</section>{% endif %}
+{% endblock %}

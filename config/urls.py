@@ -4,9 +4,10 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.views import redirect_to_login
 from django.urls import path, reverse
 
-from booking import accounts, avito_views, expenses, guests, house, import_views, merge, views
+from booking import accounts, avito_views, expenses, guests, house, import_views, market_prices, merge, views
 
 urlpatterns = [
+    path("prices/compare/", market_prices.compare, name="market_prices"),
     path("expenses/", expenses.overview, name="expenses"),
     path("expenses/new/", expenses.edit, name="expense_new"),
     path("expenses/<int:pk>/", expenses.edit, name="expense_edit"),

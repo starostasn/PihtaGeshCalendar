@@ -17,6 +17,21 @@ class ProductionYear(models.Model):
     checked_at = models.DateTimeField(auto_now=True)
 
 
+class ComparableOffer(models.Model):
+    item_id = models.CharField(max_length=20)
+    url = models.URLField(max_length=1000)
+    area = models.PositiveIntegerField()
+    check_in = models.DateField()
+    check_out = models.DateField()
+    guests = models.PositiveSmallIntegerField()
+    total = models.PositiveIntegerField()
+    checked_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["item_id", "check_in", "check_out", "guests"],
+                                                name="unique_comparable_stay")]
+
+
 def new_token() -> str:
     return secrets.token_urlsafe(24)
 
