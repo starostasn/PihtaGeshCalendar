@@ -44,3 +44,33 @@ class MarketPricesTests(TestCase):
         self.user.is_superuser = False
         self.user.save()
         self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_automatic_search_uses_dated_whole_house_offers(self):
+        from unittest.mock import patch
+        import os
+
+        def api(path, token, **params):
+            if path == "suggest":
+                return {"regions": [{"name": "Шерегеш", "geo_id": 1}]}
+            self.assertEqual((params["checkin_date"], params["checkout_date"], params["adults"]),
+                             ("2026-12-30", "2027-01-03", 6))
+            if path == "search":
+                return {"hotel_snippets": [
+                    {"hotel_id": i, "name": f"Объект {i}", "landing_url": f"https://travel.yandex.ru/hotels/{i}/",
+                     "top_offers": [{}], "location": {"settlement": {"name": "Шерегеш"}}} for i in range(1, 6)
+                ]}
+            i = params["hotel_id"]
+            return {"rooms": [{"name": "Номер в коттедже" if i == 4 else "Шале",
+                               "area": {"value": 150 if i == 5 else 80, "unit": "SQUARE_METERS"},
+                               "offers": [{"price": {"currency": "RUB", "value": i * 40000}}]}]}
+
+        url = self.url.replace("/compare/", "/compare/live/")
+        with patch.dict(os.environ, {"YANDEX_TRAVEL_TOKEN": "test"}), patch("booking.yandex_market.fetch", side_effect=api):
+            response = self.client.get(url)
+        self.assertEqual(response.context["mean"], 20000)
+        self.assertEqual(len(response.context["sample"]), 3)
+        self.assertNotContains(response, "Добавить проверенную цену")
+        with patch.dict(os.environ, {"YANDEX_TRAVEL_TOKEN": ""}):
+            response = self.client.get(url)
+        self.assertContains(response, "подключите партнёрский доступ")
+        self.assertNotIn("mean", response.context)

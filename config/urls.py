@@ -7,6 +7,7 @@ from django.urls import path, reverse
 from booking import accounts, avito_views, expenses, guests, house, import_views, market_prices, merge, views
 
 urlpatterns = [
+    path("prices/compare/live/", market_prices.compare, {"automatic": True}, name="live_market_prices"),
     path("prices/compare/", market_prices.compare, name="market_prices"),
     path("expenses/", expenses.overview, name="expenses"),
     path("expenses/new/", expenses.edit, name="expense_new"),

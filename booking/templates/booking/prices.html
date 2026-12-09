@@ -29,7 +29,7 @@
       {% for f in period_form %}<p>{{ f.label_tag }}{{ f }}{{ f.errors }}</p>{% endfor %}
     </div>
     <button class="btn primary" name="save_period" type="submit">Применить</button>
-    <a class="btn" id="marketCompare" href="{% url 'market_prices' %}" data-guests="{{ comparison_guests }}">Сравнить с Авито</a>
+    <a class="btn" id="marketCompare" href="{% url 'live_market_prices' %}" data-guests="{{ comparison_guests }}">Проверить цены похожих домов</a>
   </form>
 </section>
 {% endif %}

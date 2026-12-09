@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from .models import AvitoAccount, ComparableOffer, House
 from .permissions import admin_required
+from . import yandex_market
 from .pricing import PriceCalculator
 
 
@@ -49,14 +50,14 @@ def rubles(value):
 
 
 @admin_required
-def compare(request):
+def compare(request, automatic=False):
     house = House.get()
     params = request.GET
     default_guests = min(6, house.max_guests)
     stay = StayForm(params if params else None, initial={"guests": default_guests})
     stay.fields["guests"].widget.attrs["max"] = house.max_guests
-    offer = OfferForm(request.POST if request.method == "POST" else None)
-    context = dict(stay=stay, offer=offer, house=house)
+    offer = OfferForm(request.POST if not automatic and request.method == "POST" else None)
+    context = dict(stay=stay, offer=offer, house=house, automatic=automatic)
     if not stay.is_valid():
         return render(request, "booking/market_prices.html", context)
     start, end, guests = (stay.cleaned_data[k] for k in ("start", "end", "guests"))
@@ -66,7 +67,7 @@ def compare(request):
     checkout = end + timedelta(days=1)
     query = urlencode(dict(start=start, end=end, guests=guests))
     records = ComparableOffer.objects.filter(check_in=start, check_out=checkout, guests=guests)
-    if request.method == "POST" and request.POST.get("action") == "remove":
+    if not automatic and request.method == "POST" and request.POST.get("action") == "remove":
         records.filter(item_id=request.POST.get("item_id", "")).delete()
         return redirect(reverse("market_prices") + "?" + query)
     area = house.area_m2
@@ -74,7 +75,7 @@ def compare(request):
         context["missing_area"] = True
         return render(request, "booking/market_prices.html", context)
     low, high = (area*80 + 99)//100, area*120//100
-    if request.method == "POST" and offer.is_valid():
+    if not automatic and request.method == "POST" and offer.is_valid():
         if not low <= offer.cleaned_data["area"] <= high:
             offer.add_error("area", f"Подходящая площадь для сравнения: {low}–{high} м².")
         else:
@@ -85,14 +86,16 @@ def compare(request):
     own = PriceCalculator(house).quote(start, checkout)
     n = own.nights_count
     eligible = records.filter(area__range=(low, high), checked_at__gte=timezone.now()-timedelta(days=2))
-    sample = sorted(eligible, key=lambda r: (abs(r.area-area), r.item_id))[:5]
+    sample = [] if automatic else sorted(eligible, key=lambda r: (abs(r.area-area), r.item_id))[:5]
+    if automatic:
+        sample, context["notice"] = yandex_market.search(house, start, checkout, guests, low, high)
     for row in sample:
         row.nightly = rubles(Decimal(row.total)/n)
     context.update(ready=True, start=start, checkout=checkout, guests=guests, nights=n, low=low, high=high,
                    sample=sample, own=rubles(Decimal(own.total)/n), own_total=own.total,
                    min_stay=own.min_stay if not own.min_stay_ok else None,
-                   others=records.exclude(pk__in=[r.pk for r in sample]).order_by("-checked_at"),
-                   previous=ComparableOffer.objects.exclude(item_id__in=records.values("item_id"))
+                   others=None if automatic else records.exclude(pk__in=[r.pk for r in sample]).order_by("-checked_at"),
+                   previous=None if automatic else ComparableOffer.objects.exclude(item_id__in=records.values("item_id"))
                        .values("item_id","url").order_by("item_id","url").distinct()[:20])
     if len(sample) >= 3:
         mean = rubles(Decimal(sum(r.total for r in sample))/(n*len(sample)))
