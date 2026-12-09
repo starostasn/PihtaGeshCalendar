@@ -209,6 +209,15 @@ code.url { display: block; padding: 8px; background: var(--bg); border: 1px soli
 .day.past { background: var(--bg); cursor: default; }
 .day.today .num { background: var(--accent); color: var(--accent-text); border-radius: 10px; padding: 0 6px; }
 .day .num { font-size: 13px; font-weight: 600; position: relative; z-index: 4; }
+.wd-mark { display:inline-block; vertical-align:top; border-radius:4px; padding:0 2px; font:600 10px/15px system-ui,sans-serif; color:var(--text); background:var(--sel); }
+.wd-mark.holiday { color:var(--warn-text); background:var(--warn-bg); }
+.wd-mark.short,.wd-mark.working { background:var(--bg); outline:1px solid var(--line); }
+.day:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.workday-source { font-size:13px; color:var(--muted); margin:4px 0 12px; }
+.workday-source summary { cursor:pointer; }
+.workday-warning { grid-column:1/-1; margin:0; color:var(--warn-text); font-size:12px; }
+.day .wd-mark { position:relative; z-index:4; }
+.day:focus-visible[data-workday]:not([data-workday=""])::after { content:attr(data-workday); position:absolute; z-index:6; bottom:0; left:0; background:var(--card); color:var(--text); font-size:10px; }
 .day .price { position: absolute; left: 4px; bottom: 3px; font-size: 11px; color: var(--muted); }
 .day.sel, .day.in-range { background: var(--sel); }
 .day .bar, .day .tail {

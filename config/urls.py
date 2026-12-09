@@ -12,6 +12,7 @@ urlpatterns = [
     path("expenses/<int:pk>/", expenses.edit, name="expense_edit"),
     path("expenses/import/", expenses.review, name="expense_import"),
     path("", views.calendar_view, name="calendar"),
+    path("calendar/production/refresh/", views.refresh_workdays, name="refresh_workdays"),
     path("bookings/", views.booking_list, name="booking_list"),
     path("bookings/new/", views.booking_create, name="booking_create"),
     path("bookings/<int:pk>/", views.booking_edit, name="booking_edit"),

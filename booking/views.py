@@ -24,6 +24,7 @@ from .platforms import guide as platform_guide
 from .pricing import PriceCalculator
 from .services import OverlapError, conflict_pairs, find_overlaps, is_possible_echo, save_booking
 from .stats import PRESETS, build_comparison, build_dashboard, resolve_period
+from .workdays import day_info, local_years, update_year
 
 MONTH_NAMES = [
     "",
@@ -52,6 +53,7 @@ class Day:
     is_today: bool
     is_past: bool
     price: int
+    workday: dict | None = None
     bookings: list[Booking] = field(default_factory=list)  # занимают ночь с этой даты
     ending: Booking | None = None  # бронь, у которой в этот день выезд
 
@@ -85,7 +87,7 @@ def _add_months(year: int, month: int, delta: int) -> tuple[int, int]:
     return idx // 12, idx % 12 + 1
 
 
-def _build_month(year: int, month: int, bookings: list[Booking], calc: PriceCalculator, today: date):
+def _build_month(year: int, month: int, bookings: list[Booking], calc: PriceCalculator, today: date, calendars):
     weeks = []
     for week in pycalendar.Calendar(firstweekday=0).monthdatescalendar(year, month):
         row = []
@@ -96,6 +98,7 @@ def _build_month(year: int, month: int, bookings: list[Booking], calc: PriceCalc
                 is_today=d == today,
                 is_past=d < today,
                 price=calc.night_price(d).price,
+                workday=day_info(d, calendars),
             )
             for b in bookings:
                 if b.check_in <= d < b.check_out:
@@ -105,7 +108,27 @@ def _build_month(year: int, month: int, bookings: list[Booking], calc: PriceCalc
             row.append(day)
         weeks.append(row)
     season = month in (11, 12, 1, 2, 3, 4)  # горнолыжный сезон в Шерегеше — примерно с ноября по апрель
-    return {"year": year, "month": month, "title": f"{MONTH_NAMES[month]} {year}", "weeks": weeks, "season": season}
+    return {"year": year, "month": month, "title": f"{MONTH_NAMES[month]} {year}", "weeks": weeks,
+            "season": season, "revision": calendars[year][0]}
+
+
+@admin_required
+@require_POST
+def refresh_workdays(request):
+    month = request.POST.get("month", "")
+    try:
+        start = date.fromisoformat(month + "-01")
+        if not 1900 <= start.year <= 2099:
+            raise ValueError
+    except ValueError:
+        return redirect("calendar")
+    end_year, _ = _add_months(start.year, start.month, 1)
+    for year in range(start.year, end_year + 1):
+        if update_year(year):
+            messages.success(request, f"Производственный календарь на {year} год обновлён.")
+        else:
+            messages.warning(request, f"Не удалось обновить календарь на {year} год. Показаны доступные данные.")
+    return redirect(f"{reverse('calendar')}?m={month}")
 
 
 @login_required
@@ -136,7 +159,8 @@ def calendar_view(request):
         .order_by("check_in", "pk")
     )
     calc = PriceCalculator()
-    months = [_build_month(*_add_months(y, m, i), bookings, calc, today) for i in range(months_count)]
+    calendars = local_years(first, last)
+    months = [_build_month(*_add_months(y, m, i), bookings, calc, today, calendars) for i in range(months_count)]
 
     upcoming = (
         Booking.objects.active()
@@ -157,6 +181,7 @@ def calendar_view(request):
         "booking/calendar.html",
         {
             "months": months,
+            "start_month": f"{y:04d}-{m:02d}",
             "prev_m": "%04d-%02d" % _add_months(y, m, -1),
             "next_m": "%04d-%02d" % _add_months(y, m, 1),
             "weekday_names": ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],

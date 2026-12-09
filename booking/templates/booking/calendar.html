@@ -32,17 +32,30 @@
 </div>
 <p class="muted small">Нажмите на дату заезда, затем на дату выезда — откроется форма брони. Нажмите на бронь, чтобы открыть её.</p>
 
+<div class="legend workday-legend" aria-label="Производственный календарь России">
+  <span><b class="wd-mark weekend">вых</b> Выходной</span><span><b class="wd-mark holiday">★</b> Праздник</span>
+  <span><b class="wd-mark transfer">↔</b> Перенос</span><span><b class="wd-mark working">раб</b> Рабочая суббота/воскресенье</span>
+  <span><b class="wd-mark short">−1ч</b> Сокращённый день</span>
+</div>
+<details class="workday-source"><summary>Производственный календарь РФ · пятидневка</summary>
+  {% for month in months %}{% ifchanged month.year %}<p>{{ month.year }} · {% if month.revision %}XMLCalendar, редакция от {{ month.revision|date:"d.m.Y" }}{% else %}годовые данные ещё не загружены{% endif %}</p>{% endifchanged %}{% endfor %}
+  {% if is_admin %}<form method="post" action="{% url 'refresh_workdays' %}">{% csrf_token %}<input type="hidden" name="month" value="{{ start_month }}"><button class="btn small">Обновить сейчас</button></form>{% endif %}
+</details>
 <div class="months" data-new-url="{% url 'booking_create' %}">
 {% for month in months %}
   <section class="month card">
     <h2>{{ month.title }}{% if month.season %}<span class="season" title="Горнолыжный сезон">❄ сезон</span>{% endif %}</h2>
     <div class="cal">
+      {% if not month.revision %}<p class="workday-warning">Переносы на {{ month.year }} год не подтверждены</p>{% endif %}
       {% for wd in weekday_names %}<div class="wd">{{ wd }}</div>{% endfor %}
       {% for week in month.weeks %}{% for day in week %}
         <div class="day{% if not day.in_month %} out{% endif %}{% if day.is_past %} past{% endif %}{% if day.is_today %} today{% endif %}{% if day.booking %} busy{% else %} free{% endif %}{% if day.conflict %} conflict{% endif %}{% if day.booking.is_request %} request{% endif %}"
              data-date="{{ day.date|date:'Y-m-d' }}"{% if day.booking %} data-booking="{% url 'booking_edit' day.booking.pk %}"{% endif %}
-             title="{% if day.booking %}{{ day.booking.get_status_display }} · {{ day.booking.source_name }}: {{ day.booking.title }}{% else %}{{ day.price|rub }} ₽{% endif %}">
+             tabindex="0" role="button" data-workday="{{ day.workday.label|default:'' }}"
+             aria-label="{{ day.date|date:'d.m.Y' }} · {{ day.workday.label|default:'' }} {% if day.booking %}{{ day.booking.title }}{% else %}{{ day.price|rub }} ₽{% endif %}"
+             title="{% if day.workday %}{{ day.workday.label }} · {% endif %}{% if day.booking %}{{ day.booking.get_status_display }} · {{ day.booking.source_name }}: {{ day.booking.title }}{% else %}{{ day.price|rub }} ₽{% endif %}">
           <span class="num">{{ day.date.day }}</span>
+          {% if day.workday %}<span aria-hidden="true" class="wd-mark {{ day.workday.kind }}">{{ day.workday.mark }}</span>{% endif %}
           {% if day.ending and day.ending != day.booking %}<span class="tail{% if day.ending.is_request %} req{% endif %}" style="--c: {{ day.ending.color }}"></span>{% endif %}
           {% if day.booking %}
             <span class="bar{% if day.is_start %} start{% endif %}" style="--c: {{ day.booking.color }}"></span>

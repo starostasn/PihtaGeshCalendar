@@ -9,6 +9,14 @@ from django.db.models import Q
 from django.utils import timezone
 
 
+class ProductionYear(models.Model):
+    year = models.PositiveSmallIntegerField(primary_key=True)
+    revision = models.DateField()
+    days = models.JSONField()
+    source = models.URLField()
+    checked_at = models.DateTimeField(auto_now=True)
+
+
 def new_token() -> str:
     return secrets.token_urlsafe(24)
 

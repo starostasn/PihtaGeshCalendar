@@ -6,6 +6,10 @@
   let start = null;
 
   const fmt = (iso) => iso.split("-").reverse().slice(0, 2).join(".");
+  function showArrival(el) {
+    const status = el.dataset.workday ? " · " + el.dataset.workday : "";
+    hintText.textContent = "Заезд " + fmt(el.dataset.date) + status + " — выберите дату выезда";
+  }
   const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
   function clear() {
@@ -30,7 +34,7 @@
         if (iso < todayIso) return;
         start = iso;
         highlight(null);
-        hintText.textContent = "Заезд " + fmt(iso) + " — выберите дату выезда";
+        showArrival(el);
         hint.classList.add("show");
         return;
       }
@@ -38,7 +42,7 @@
         if (el.dataset.booking || iso < todayIso) { clear(); return; }
         start = iso;
         highlight(null);
-        hintText.textContent = "Заезд " + fmt(iso) + " — выберите дату выезда";
+        showArrival(el);
         return;
       }
       const newUrl = document.querySelector(".months").dataset.newUrl;
@@ -46,6 +50,12 @@
       window.location = url;
     });
     el.addEventListener("mouseenter", () => { if (start !== null && el.dataset.date > start) highlight(el.dataset.date); });
+    el.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        el.click();
+      }
+    });
   });
 
   document.getElementById("selectCancel").addEventListener("click", clear);

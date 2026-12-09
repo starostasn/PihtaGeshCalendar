@@ -116,11 +116,13 @@ def sync_forever(interval: int) -> None:
     from django.db import close_old_connections
 
     from booking.ical import sync_all
+    from booking.workdays import refresh_due
 
     while True:
         close_old_connections()
         try:
             sync_all()
+            refresh_due()
         except Exception as exc:  # noqa: BLE001 — фоновый поток не должен умирать
             print(f"Ошибка синхронизации: {exc}")
         time.sleep(interval)
@@ -132,13 +134,11 @@ def main() -> None:
     import django
 
     django.setup()
-    from django.conf import settings
     from django.core.management import call_command
 
     print("Подготовка базы данных…")
     call_command("migrate", interactive=False, verbosity=0)
-    if not (Path(settings.STATIC_ROOT) / "staticfiles.json").exists():
-        call_command("collectstatic", interactive=False, verbosity=0)
+    call_command("collectstatic", interactive=False, verbosity=0)
     ensure_user()
 
     threading.Thread(target=sync_forever, args=(settings.SYNC_INTERVAL_SECONDS,), daemon=True).start()

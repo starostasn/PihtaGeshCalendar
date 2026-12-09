@@ -8,6 +8,7 @@ from django.db import close_old_connections
 
 from booking.avito import push_avito_changes, sync_avito
 from booking.ical import sync_all
+from booking.workdays import refresh_due
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ class Command(BaseCommand):
 
     @staticmethod
     def _full_sync():
+        refresh_due()
         for name, r in sync_all().items():
             log.info("%s: ok=%s +%s ~%s -%s", name, r.ok, len(r.created), len(r.updated), len(r.cancelled))
         result = sync_avito()
