@@ -33,7 +33,7 @@
 <p class="muted small">Нажмите на дату заезда, затем на дату выезда — откроется форма брони. Нажмите на бронь, чтобы открыть её.</p>
 
 <div class="legend workday-legend" aria-label="Производственный календарь России">
-  <span><b class="wd-mark weekend">вых</b> Выходной</span><span><b class="wd-mark holiday">★</b> Праздник</span>
+  <span><b class="wd-mark holiday">★</b> Праздник</span>
   <span><b class="wd-mark transfer">↔</b> Перенос</span><span><b class="wd-mark working">раб</b> Рабочая суббота/воскресенье</span>
   <span><b class="wd-mark short">−1ч</b> Сокращённый день</span>
 </div>
@@ -51,11 +51,11 @@
       {% for week in month.weeks %}{% for day in week %}
         <div class="day{% if not day.in_month %} out{% endif %}{% if day.is_past %} past{% endif %}{% if day.is_today %} today{% endif %}{% if day.booking %} busy{% else %} free{% endif %}{% if day.conflict %} conflict{% endif %}{% if day.booking.is_request %} request{% endif %}"
              data-date="{{ day.date|date:'Y-m-d' }}"{% if day.booking %} data-booking="{% url 'booking_edit' day.booking.pk %}"{% endif %}
-             tabindex="0" role="button" data-workday="{{ day.workday.label|default:'' }}"
+             tabindex="0" role="button"{% if day.is_today %} aria-current="date"{% endif %}{% if day.workday and day.workday.kind != 'weekend' %} data-workday="{{ day.workday.label }}"{% endif %}
              aria-label="{{ day.date|date:'d.m.Y' }} · {{ day.workday.label|default:'' }} {% if day.booking %}{{ day.booking.title }}{% else %}{{ day.price|rub }} ₽{% endif %}"
-             title="{% if day.workday %}{{ day.workday.label }} · {% endif %}{% if day.booking %}{{ day.booking.get_status_display }} · {{ day.booking.source_name }}: {{ day.booking.title }}{% else %}{{ day.price|rub }} ₽{% endif %}">
-          <span class="num">{{ day.date.day }}</span>
-          {% if day.workday %}<span aria-hidden="true" class="wd-mark {{ day.workday.kind }}">{{ day.workday.mark }}</span>{% endif %}
+             title="{% if day.workday and day.workday.kind != 'weekend' %}{{ day.workday.label }} · {% endif %}{% if day.booking %}{{ day.booking.get_status_display }} · {{ day.booking.source_name }}: {{ day.booking.title }}{% else %}{{ day.price|rub }} ₽{% endif %}">
+          <span class="num{% if day.workday.kind == 'weekend' %} weekend{% endif %}">{{ day.date.day }}</span>
+          {% if day.workday and day.workday.kind != 'weekend' %}<span aria-hidden="true" class="wd-mark {{ day.workday.kind }}">{{ day.workday.mark }}</span>{% endif %}
           {% if day.ending and day.ending != day.booking %}<span class="tail{% if day.ending.is_request %} req{% endif %}" style="--c: {{ day.ending.color }}"></span>{% endif %}
           {% if day.booking %}
             <span class="bar{% if day.is_start %} start{% endif %}" style="--c: {{ day.booking.color }}"></span>

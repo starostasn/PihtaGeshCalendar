@@ -40,3 +40,13 @@ class ProductionCalendarTests(TestCase):
         self.assertContains(december, "Рождество Христово")
         self.assertContains(self.client.get(url, {"m": "2027-12"}), "Переносы на 2028 год не подтверждены")
         self.assertEqual(self.client.post(reverse("refresh_workdays"), {"month":"2026-12"}).status_code, 403)
+
+    @patch("booking.views.timezone.localdate", return_value=date(2027, 3, 6))
+    def test_calendar_styles_weekend_dates_and_keeps_holiday_badges(self, localdate):
+        self.client.force_login(get_user_model().objects.create_user(username="planner"))
+        response = self.client.get(reverse("calendar"), {"m": "2027-03"})
+        self.assertContains(response, '<span class="num weekend">6</span>', html=True)
+        self.assertContains(response, '<span class="num">8</span>')
+        self.assertContains(response, '<span aria-hidden="true" class="wd-mark holiday">★</span>', html=True)
+        self.assertNotContains(response, "wd-mark weekend")
+        self.assertNotContains(response, 'data-workday="Выходной"')
