@@ -169,6 +169,14 @@ def calendar_view(request):
         .prefetch_related("payments")
         .order_by("check_in")[:20]
     )
+    cleaning_dates = (
+        Booking.objects.confirmed()
+        .filter(kind=Booking.Kind.BOOKING, check_out__gte=today)
+        .order_by("check_in", "check_out")
+        .values_list("check_in", "check_out")
+        .distinct()
+    )
+    cleaning_periods = [f"• {start:%d.%m.%Y} — {end:%d.%m.%Y}" for start, end in cleaning_dates]
     conflicts = [
         {"a": a, "b": b, "echo": is_possible_echo(a, b), "same_dates": a.check_in == b.check_in and a.check_out == b.check_out}
         for a, b in conflict_pairs()
@@ -186,6 +194,7 @@ def calendar_view(request):
             "next_m": "%04d-%02d" % _add_months(y, m, 1),
             "weekday_names": ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
             "upcoming": upcoming,
+            "cleaning_message": "Даты броней\n\n" + "\n".join(cleaning_periods) if cleaning_periods else "",
             "conflicts": conflicts,
             "duplicates_count": duplicates_count,
             "failing_channels": failing,

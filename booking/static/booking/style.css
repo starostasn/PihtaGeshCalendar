@@ -262,6 +262,16 @@ code.url { display: block; padding: 8px; background: var(--bg); border: 1px soli
 }
 .select-hint.show { display: flex; }
 
+.upcoming-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 10px; }
+.upcoming-head h2 { margin: 0; }
+.upcoming-head .btn { min-height: 44px; }
+.cleaning-message {
+  width: 100%; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--text); font: inherit; resize: vertical;
+}
+@media (max-width: 540px) {
+  .upcoming-head .btn { width: 100%; }
+}
 .blist { list-style: none; padding: 0; margin: 0; }
 .blist li { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .blist li .dates { min-width: 120px; font-weight: 600; }

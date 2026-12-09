@@ -284,6 +284,26 @@ class ViewTests(TestCase):
         self.assertEqual(self.client.get(reverse("calendar") + "?m=2027-02").status_code, 200)
         self.assertEqual(self.client.get(reverse("calendar") + "?m=garbage").status_code, 200)
 
+    def test_calendar_copies_all_confirmed_booking_dates_for_cleaning(self):
+        self.client.force_login(self.user)
+        url = reverse("calendar")
+        self.assertNotContains(self.client.get(url), 'data-copy="cleaningMessage"')
+
+        periods = [(-2, 0), *((i, i + 1) for i in range(10, 52, 2))]
+        for start, end in reversed(periods):
+            Booking.objects.create(check_in=d(start), check_out=d(end), guest=G("Анна"), total_price=78910)
+        Booking.objects.create(check_in=d(10), check_out=d(11))
+        Booking.objects.create(check_in=d(-4), check_out=d(-3))
+        Booking.objects.create(check_in=d(2), check_out=d(3), status=Booking.Status.REQUEST)
+        Booking.objects.create(check_in=d(4), check_out=d(5), status=Booking.Status.CANCELLED)
+        Booking.objects.create(check_in=d(6), check_out=d(7), kind=Booking.Kind.BLOCK)
+
+        response = self.client.get(url)
+        expected = "Даты броней\n\n" + "\n".join(f"• {d(start):%d.%m.%Y} — {d(end):%d.%m.%Y}" for start, end in periods)
+        self.assertEqual(response.context["cleaning_message"], expected)
+        self.assertContains(response, 'data-copy="cleaningMessage"')
+        self.assertContains(response, expected)
+
     def test_create_booking_and_overlap_error(self):
         self.client.force_login(self.user)
         data = {

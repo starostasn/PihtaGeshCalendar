@@ -78,7 +78,13 @@
 </div>
 
 <section class="card">
-  <h2 style="margin-top:0">Ближайшие брони</h2>
+  <div class="upcoming-head">
+    <h2>Ближайшие брони</h2>
+    {% if cleaning_message %}
+    <button class="btn" type="button" data-copy="cleaningMessage" aria-live="polite">Скопировать даты для клининга</button>
+    {% endif %}
+  </div>
+  {% if cleaning_message %}<textarea class="cleaning-message" id="cleaningMessage" aria-label="Даты броней для клининга" rows="6" readonly hidden>{{ cleaning_message }}</textarea>{% endif %}
   {% if upcoming %}
   <ul class="blist">
     {% for b in upcoming %}
