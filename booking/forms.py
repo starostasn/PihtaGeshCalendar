@@ -55,6 +55,8 @@ class BookingForm(forms.ModelForm):
         self.fields["channel"].empty_label = "Напрямую"
         self.fields["channel"].queryset = Channel.objects.all()
         if self.instance.pk:
+            if hasattr(self.instance, "security_deposit"):
+                self.fields["kind"].disabled = True
             del self.fields["initial_payment"]
             del self.fields["initial_payment_method"]
             if self.instance.is_synced:

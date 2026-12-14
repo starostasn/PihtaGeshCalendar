@@ -8,6 +8,8 @@ from django.core.validators import MinValueValidator
 from django.db.models import Q
 from django.utils import timezone
 
+from .platforms import platform_key
+
 
 class ProductionYear(models.Model):
     year = models.PositiveSmallIntegerField(primary_key=True)
@@ -467,9 +469,16 @@ class Booking(models.Model):
     def commission(self) -> int:
         if self.commission_amount is not None:
             return self.commission_amount
+        if self.is_from_avito_api or platform_key(self.source_name) == "avito":
+            via_platform = [
+                p for p in self.payments.all()
+                if p.method == Payment.Method.PLATFORM and p.kind == Payment.Kind.PAYMENT
+            ]
+            if via_platform and all(p.payout_received is not None for p in via_platform):
+                return sum(max(0, p.amount - p.payout_received) for p in via_platform)
         if not self.total_price or not self.channel:
             return 0
-        return round(self.total_price * float(self.channel.commission_percent) / 100)
+        return round(self.total_price * self.channel.commission_percent / 100)
 
     @property
     def title(self) -> str:
@@ -544,6 +553,8 @@ class Payment(models.Model):
     )
     # Платёж, пришедший с площадки (например, «avito:123:prepay») — чтобы не задвоить при повторной загрузке
     external_id = models.CharField(max_length=100, blank=True, db_index=True, editable=False)
+    payout_received = models.PositiveIntegerField("Поступило от Авито, ₽", null=True, blank=True)
+    payout_date = models.DateField("Дата поступления от Авито", null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name="Внёс",
@@ -566,6 +577,22 @@ class Payment(models.Model):
     @property
     def signed_amount(self) -> int:
         return -self.amount if self.kind == self.Kind.REFUND else self.amount
+
+
+class SecurityDeposit(models.Model):
+    booking = models.OneToOneField(Booking, on_delete=models.CASCADE, related_name="security_deposit")
+    amount = models.PositiveIntegerField("Принято, ₽", validators=[MinValueValidator(1)])
+    received_on = models.DateField("Дата получения")
+    method = models.CharField("Способ получения", max_length=10, choices=Payment.Method.choices)
+    received_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    returned = models.PositiveIntegerField("Возвращено, ₽", null=True, blank=True)
+    returned_on = models.DateField("Дата возврата", null=True, blank=True)
+    returned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    reason = models.CharField("Причина удержания", max_length=300, blank=True)
+
+    @property
+    def retained(self):
+        return self.amount - self.returned if self.returned is not None else 0
 
 
 def invite_expiry():

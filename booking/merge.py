@@ -21,7 +21,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from .models import Booking, Channel, LinkedEvent
+from .models import Booking, Channel, LinkedEvent, SecurityDeposit
 from .platforms import platform_key
 from .services import conflict_pairs
 
@@ -266,6 +266,12 @@ def merge_bookings(x: Booking, y: Booking, choices: dict[str, str] | None = None
 
     # Сначала переносим всё, что ссылается на удаляемую бронь, потом удаляем её,
     # и только затем пишем итог (иначе мешает уникальность UID площадки).
+    deposits = SecurityDeposit.objects.filter(booking__in=[a, b])
+    if deposits.count() > 1:
+        raise MergeError("У обеих броней есть залоги. Объединение приведёт к потере истории залога.")
+    if deposits.exists() and result["kind"] == Booking.Kind.BLOCK:
+        raise MergeError("Для брони с залогом выберите тип «Гости».")
+    deposits.filter(booking=b).update(booking=a)
     b.payments.update(booking=a)
     LinkedEvent.objects.filter(booking=b).update(booking=a)
     if not a.import_batch_id and b.import_batch_id:

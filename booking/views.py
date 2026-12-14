@@ -14,10 +14,11 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 
+from .booking_money import OperationForm, ReceiveDepositForm, ReturnDepositForm, avito_payments, booking_money_context
 from .forms import BookingForm, ChannelForm, HouseForm, PaymentForm, PeriodPriceForm, PriceRuleForm
 from .ical import build_export, preview_channel, sync_channel
 from .guests import guest_choice_payload
-from .models import Booking, Channel, Guest, House, LinkedEvent, Payment, PriceRule, SyncLog
+from .models import Booking, Channel, Guest, House, LinkedEvent, Payment, PriceRule, SecurityDeposit, SyncLog
 from .permissions import admin_required, forbidden, is_admin
 from .platforms import PLATFORMS, platform_key
 from .platforms import guide as platform_guide
@@ -207,10 +208,10 @@ def calendar_view(request):
 # ---------------------------------------------------------------- брони
 
 
-def _booking_form_view(request, booking: Booking | None, payment_form: PaymentForm | None = None):
+def _booking_form_view(request, booking: Booking | None, payment_form: PaymentForm | None = None, money_errors=None):
     house = House.get()
     is_new = booking is None
-    if request.method == "POST" and payment_form is None:
+    if request.method == "POST" and payment_form is None and money_errors is None:
         form = BookingForm(request.POST, instance=booking)
         if form.is_valid():
             obj = form.save(commit=False)
@@ -282,7 +283,8 @@ def _booking_form_view(request, booking: Booking | None, payment_form: PaymentFo
             "is_new": is_new,
             "house": house,
             "payment_form": payment_form,
-            "payments": list(booking.payments.all()) if booking else [],
+            **(booking_money_context(booking, house) if booking and booking.kind == Booking.Kind.BOOKING else {}),
+            **(money_errors or {}),
             "selected_guest": guest_choice_payload(selected_guest),
         },
     )
@@ -311,6 +313,78 @@ def payment_add(request, pk: int):
     payment.save()
     messages.success(request, f"{payment.get_kind_display()} {payment.amount:,} ₽ добавлена".replace(",", "\u00a0"))
     return redirect(f"{reverse('booking_edit', args=[pk])}#payments")
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def deposit_operation(request, pk, action):
+    booking = get_object_or_404(Booking.objects.select_for_update(), pk=pk, kind=Booking.Kind.BOOKING)
+    deposit = getattr(booking, "security_deposit", None)
+    target = reverse("booking_edit", args=[pk]) + "#security-deposit"
+    if action == "receive":
+        if deposit:
+            messages.info(request, "Получение залога уже записано.")
+            return redirect(target)
+        form = ReceiveDepositForm(request.POST, prefix="take")
+        if form.is_valid():
+            data = form.cleaned_data
+            SecurityDeposit.objects.create(booking=booking, amount=data["amount"], received_on=data["date"],
+                                          received_by=request.user, method=data["method"])
+            return redirect(target)
+    else:
+        if not deposit or deposit.returned is not None:
+            messages.info(request, "Открытого залога по этой брони нет.")
+            return redirect(target)
+        form = ReturnDepositForm(request.POST, prefix="give")
+        if form.is_valid():
+            data = form.cleaned_data
+            returned = data["amount"]
+            if returned > deposit.amount:
+                form.add_error("amount", "Сумма возврата превышает принятый залог.")
+            if data["date"] < deposit.received_on:
+                form.add_error("date", "Возврат не может быть раньше получения залога.")
+            if returned < deposit.amount and not data["reason"]:
+                form.add_error("reason", "Укажите причину удержания.")
+            if not form.errors:
+                deposit.returned = data["amount"]
+                deposit.reason = data["reason"] if deposit.retained else ""
+                deposit.returned_on = data["date"]
+                deposit.returned_by = request.user
+                deposit.save()
+                return redirect(target)
+    return _booking_form_view(request, booking, money_errors={
+        "receive_form" if action == "receive" else "return_form": form,
+    })
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def record_payout(request, pk):
+    payment = get_object_or_404(Payment.objects.select_for_update().select_related("booking__channel"), pk=pk)
+    booking = payment.booking
+    rows = avito_payments(booking, booking.payments.all())
+    row = next((p for p in rows if p.pk == pk), None)
+    target = reverse("booking_edit", args=[booking.pk]) + "#payments"
+    if not row or payment.payout_date:
+        return redirect(target)
+    form = OperationForm(request.POST)
+    if form.is_valid():
+        net = form.cleaned_data["amount"]
+        if row.expected_net is not None and not row.estimated and net != row.expected_net:
+            form.add_error("amount", "Сумма выплаты Авито изменилась. Проверьте сумму в карточке.")
+        elif (row.expected_net is None or row.estimated) and net > payment.amount:
+            form.add_error("amount", "Поступление превышает сумму платежа.")
+        if not form.errors:
+            payment.payout_received = net
+            payment.payout_date = form.cleaned_data["date"]
+            payment.save(update_fields=["payout_received", "payout_date"])
+            return redirect(target)
+    for errors in form.errors.values():
+        for error in errors:
+            messages.error(request, error)
+    return redirect(target)
 
 
 @login_required

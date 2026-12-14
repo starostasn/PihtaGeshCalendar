@@ -1148,12 +1148,16 @@ class HousePhotoTests(TestCase):
         self.upload(SimpleUploadedFile("a.jpg", make_jpeg(800, 600), "image/jpeg"))
         photo = HousePhoto.objects.get()
         url = reverse("photo_file", args=[photo.pk, "thumb"])
-        self.assertEqual(self.client.get(url)["Content-Type"], "image/jpeg")
+        photo_response = self.client.get(url)
+        self.addCleanup(photo_response.close)
+        self.assertEqual(photo_response["Content-Type"], "image/jpeg")
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)  # без входа фото не отдаются
         manager = User.objects.create_user("m", password="very-secret-pass")
         self.client.force_login(manager)
-        self.assertEqual(self.client.get(url).status_code, 200)  # команде видно
+        photo_response = self.client.get(url)
+        self.addCleanup(photo_response.close)
+        self.assertEqual(photo_response.status_code, 200)  # команде видно
         self.assertEqual(self.upload(SimpleUploadedFile("b.jpg", make_jpeg(800, 600), "image/jpeg")).status_code, 403)
         self.assertEqual(self.client.post(reverse("photo_update", args=[photo.pk]), {"action": "delete"}).status_code, 403)
 

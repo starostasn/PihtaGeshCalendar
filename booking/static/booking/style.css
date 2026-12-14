@@ -522,3 +522,19 @@ ul.plain li:last-child { border-bottom: 0; }
 .avito-box dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 6px 0 0; }
 .avito-box dt { color: var(--muted); }
 .avito-box dd { margin: 0; }
+
+.money-panel { margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); }
+.money-panel h3, #security-deposit h2 { margin-top: 0; }
+.money-panel small { color: var(--muted); font-weight: normal; }
+.money-lines { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: baseline; }
+.money-lines dd { margin: 0; text-align: right; }
+.money-total { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 10px; border-radius: 8px; background: var(--bg); }
+.money-total.received { background: var(--ok-bg); color: var(--ok-text); }
+.money-total.retained { background: var(--warn-bg); color: var(--warn-text); }
+.money-total[hidden] { display: none; }
+.money-action { margin-top: 10px; }
+.money-action summary { list-style: none; text-align: center; }
+.money-action summary::-webkit-details-marker { display: none; }
+@media (max-width: 600px) {
+  .money-action .btn, .deposit-form .btn { width: 100%; min-height: 44px; }
+}

@@ -1,0 +1,30 @@
+{% load booking_extras l10n %}
+<section class="card" id="security-deposit">
+  <h2>Возвратный залог</h2>
+  {% if not deposit %}
+  <form method="post" class="form deposit-form" action="{% url 'deposit_receive' booking.pk %}#security-deposit">{% csrf_token %}
+    <div class="grid2"><p>{{ receive_form.amount.label_tag }}{{ receive_form.amount }}{{ receive_form.amount.errors }}</p>
+      <p><label for="{{ receive_form.date.id_for_label }}">Дата получения</label>{{ receive_form.date }}{{ receive_form.date.errors }}</p></div>
+    <p>{{ receive_form.method.label_tag }}{{ receive_form.method }}{{ receive_form.method.errors }}</p>
+    <button class="btn primary">Принять залог</button>
+  </form>
+  {% else %}
+  <div class="money-total"><span>{% if deposit.returned is None %}Залог у нас{% else %}Залог получен{% endif %}</span><strong>{{ deposit.amount|rub }} ₽</strong></div>
+  <p class="small muted">{{ deposit.received_on|date:"d.m.Y" }} · {{ deposit.get_method_display }}{% if deposit.received_by %} · {{ deposit.received_by }}{% endif %}</p>
+  {% if deposit.returned is None %}
+  <details class="money-action" {% if return_form.errors %}open{% endif %}><summary class="btn">Вернуть залог</summary>
+    <form method="post" action="{% url 'deposit_return' booking.pk %}#security-deposit" class="form deposit-form" id="deposit-return" data-held="{{ deposit.amount|unlocalize }}">{% csrf_token %}
+      <div class="grid2"><p><label for="{{ return_form.amount.id_for_label }}">Сколько возвращаем гостю, ₽</label>{{ return_form.amount }}{{ return_form.amount.errors }}</p>
+        <p><label for="{{ return_form.date.id_for_label }}">Дата возврата</label>{{ return_form.date }}{{ return_form.date.errors }}</p></div>
+      <div class="money-total retained" id="retention-total" hidden><span>Удерживаем</span><strong></strong></div>
+      <p id="retention-reason"><label for="{{ return_form.reason.id_for_label }}">Причина удержания · обязательна при неполном возврате</label>{{ return_form.reason }}{{ return_form.reason.errors }}</p>
+      <button class="btn primary">Подтвердить возврат</button>
+    </form>
+  </details>
+  {% else %}
+  <dl class="money-lines"><dt>Возвращено гостю</dt><dd>{{ deposit.returned|rub }} ₽</dd>
+    {% if deposit.retained %}<dt>Удержано</dt><dd>{{ deposit.retained|rub }} ₽</dd>{% endif %}</dl>
+  {% if deposit.reason %}<p>Причина удержания · {{ deposit.reason }}</p>{% endif %}
+  <p class="small muted">Расчёт завершён · {{ deposit.returned_on|date:"d.m.Y" }}{% if deposit.returned_by %} · {{ deposit.returned_by }}{% endif %}</p>
+  {% endif %}{% endif %}
+</section>

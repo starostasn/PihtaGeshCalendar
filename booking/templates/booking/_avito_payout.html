@@ -1,0 +1,25 @@
+{% load booking_extras l10n %}
+{% for p in avito_payments %}
+<div class="money-panel">
+  <h3>Оплата через Авито <small>{{ p.date|date:"d.m.Y" }}</small></h3>
+  <dl class="money-lines">
+    <dt>Гость оплатил</dt><dd>{{ p.amount|rub }} ₽</dd>
+    <dt>Комиссия Авито{% if p.estimated %} <small>(расчётная)</small>{% endif %}</dt>
+    <dd>{% if p.avito_fee is not None %}{% if p.avito_fee %}−{% endif %}{{ p.avito_fee|rub }} ₽{% else %}Нет данных{% endif %}</dd>
+  </dl>
+  {% if p.payout_date %}
+  <div class="money-total received"><span>Получено · {{ p.payout_date|date:"d.m.Y" }}</span><strong>{{ p.payout_received|rub }} ₽</strong></div>
+  {% else %}
+  <div class="money-total"><span>К выплате от Авито{% if p.estimated %} <small>(расчёт)</small>{% endif %}</span><strong>{% if p.expected_net is not None %}{{ p.expected_net|rub }} ₽{% else %}—{% endif %}</strong></div>
+  <details class="money-action"><summary class="btn">Отметить поступление</summary>
+    <form method="post" class="form" action="{% url 'record_payout' p.pk %}">{% csrf_token %}
+      <p><label>Дата поступления <input type="date" name="date" required value="{{ payment_today|date:'Y-m-d' }}" max="{{ payment_today|date:'Y-m-d' }}"></label></p>
+      {% if p.estimated or p.expected_net is None %}
+      <p><label>Поступило, ₽ <input type="number" name="amount" min="0" required value="{{ p.expected_net|default_if_none:''|unlocalize }}"></label></p>
+      {% else %}<input type="hidden" name="amount" value="{{ p.expected_net|unlocalize }}">{% endif %}
+      <button class="btn primary">Подтвердить поступление</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endfor %}

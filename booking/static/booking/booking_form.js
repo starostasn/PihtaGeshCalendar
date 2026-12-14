@@ -61,3 +61,28 @@
   toggleKind();
   update();
 })();
+
+// Полный возврат не требует пояснения. При удержании сразу показываем разницу.
+(function () {
+  const form = document.getElementById("deposit-return");
+  if (!form) return;
+  const amount = form.elements["give-amount"];
+  const reason = form.elements["give-reason"];
+  const held = Number(form.dataset.held);
+  const total = document.getElementById("retention-total");
+  const button = form.querySelector("button");
+  const format = new Intl.NumberFormat("ru-RU");
+  amount.max = String(held);
+  function update() {
+    const value = amount.valueAsNumber;
+    const valid = Number.isInteger(value) && value >= 0 && value <= held;
+    const retained = valid && value < held;
+    total.hidden = !retained;
+    total.querySelector("strong").textContent = retained ? format.format(held - value) + " ₽" : "";
+    document.getElementById("retention-reason").hidden = !retained;
+    reason.required = retained;
+    button.textContent = valid ? "Подтвердить возврат " + format.format(value) + " ₽" : "Подтвердить возврат";
+  }
+  amount.addEventListener("input", update);
+  update();
+})();
