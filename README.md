@@ -68,8 +68,8 @@
 
 ## Ограничения iCal (важно)
 
-- Передаются **только даты**. Цены и минимальный срок на Авито выставляются вручную (следующий
-  шаг — подключить API Авито для краткосрочной аренды, чтобы передавать цены автоматически).
+- По iCal передаются **только даты**. Для передачи цен и минимального срока на Авито
+  подключите API Авито и включите отправку цен в настройках площадки.
 - Площадка забирает наш календарь **по своему расписанию** (от 15 минут до нескольких часов), поэтому
   в этот промежуток возможна двойная бронь. Сервис сразу сообщит о ней в Telegram.
 
@@ -249,15 +249,29 @@ cd /opt/guesthouse && git pull && docker compose up -d --build
 
 ## Локальная разработка
 
+Начните с [правил разработки](AGENTS.md), [карты проекта](docs/architecture.md) и
+[правил учёта](docs/rules.md). Результаты проверок и ограничения собраны в
+[аудите](docs/audit.md), порядок независимой проверки — в [руководстве по ревью](docs/review.md),
+приоритеты — в [бэклоге](docs/backlog.md).
+
+Для проверки нужны Python 3.12 и Node.js 24. Пример для Bash в отдельном окружении
+
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+python scripts/check.py
+```
+
+Для ручного запуска после проверки в том же окружении
+
+```bash
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver          # http://localhost:8000
-python manage.py sync_calendars     # синхронизировать один раз
-python manage.py test booking       # тесты
 ```
+
+Команда `python manage.py sync_calendars` работает с подключёнными площадками и может
+передать им изменения. Для проверки разработки она не нужна.
 
 ## Устройство
 
